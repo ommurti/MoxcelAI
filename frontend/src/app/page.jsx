@@ -67,6 +67,20 @@ accent: "#B6A1F8",
 iconBg: "rgba(182, 161, 248, 0.10)",
 borderHover: "hover:border-[#B6A1F8]/50",
 },
+{
+  number: "04",
+  title: "Dashboard Generator",
+  category: "AI VISUAL ANALYTICS",
+  description:
+    "Turn your spreadsheet into an interactive analytics dashboard. Upload Excel or CSV files and generate visual summaries, statistics, charts, and valuable business insights.",
+  features: ["AI dashboards", "Charts & analytics"],
+  href: "/dashboard-generator",
+  buttonText: "Generate Dashboard",
+  icon: BarChart3,
+  accent: "#60A5FA",
+  iconBg: "rgba(96, 165, 250, 0.10)",
+  borderHover: "hover:border-[#60A5FA]/50",
+},
 ];
 
 return ( <main className="min-h-screen overflow-hidden bg-[#111312] text-[#F5F3ED]">
@@ -365,16 +379,16 @@ return ( <main className="min-h-screen overflow-hidden bg-[#111312] text-[#F5F3E
         </Link>
       </div>
 
-      {/* Three independent tool cards */}
+      {/* Four independent tool cards */}
 
-      <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-4">
         {tools.map((tool) => {
           const Icon = tool.icon;
 
           return (
             <article
               key={tool.number}
-              className={`group relative flex flex-col overflow-hidden rounded-2xl border border-[#303733] bg-[#191C1A] p-6 transition duration-300 hover:-translate-y-1 ${tool.borderHover} sm:p-7`}
+              className={`group relative flex h-full flex-col overflow-hidden rounded-2xl border border-[#303733] bg-[#191C1A] p-6 transition duration-300 hover:-translate-y-1 ${tool.borderHover} sm:p-7`}
             >
               {/* Top accent */}
 
@@ -398,7 +412,7 @@ return ( <main className="min-h-screen overflow-hidden bg-[#111312] text-[#F5F3E
                 </div>
 
                 <span className="font-mono text-xs text-[#68716B]">
-                  {tool.number} / 03
+                  {tool.number} / 04
                 </span>
               </div>
 
@@ -416,7 +430,7 @@ return ( <main className="min-h-screen overflow-hidden bg-[#111312] text-[#F5F3E
                   {tool.title}
                 </h3>
 
-                <p className="mt-3 min-h-[112px] text-sm leading-7 text-[#929A94]">
+                <p className="mt-3 min-h-[140px] text-sm leading-7 text-[#929A94]">
                   {tool.description}
                 </p>
               </div>
@@ -436,7 +450,7 @@ return ( <main className="min-h-screen overflow-hidden bg-[#111312] text-[#F5F3E
 
               {/* Card button */}
 
-              <div className="mt-7 border-t border-[#303733] pt-5">
+              <div className="mt-auto border-t border-[#303733] pt-5">
                 <Link
                   href={tool.href}
                   className="inline-flex w-full items-center justify-center gap-2 rounded-lg border px-4 py-3 text-sm font-semibold transition"
@@ -467,7 +481,7 @@ return ( <main className="min-h-screen overflow-hidden bg-[#111312] text-[#F5F3E
 
         <div>
           <p className="text-sm font-medium text-[#F5F3ED]">
-            One workspace. Three powerful tools.
+            One workspace. Four powerful tools.
           </p>
 
           <p className="mt-1 text-xs leading-6 text-[#929A94]">
