@@ -68,6 +68,8 @@ const uploadRouter =
 
 const manipulationRouter = require("./router/manipulationRouter");
 
+const emailRouter = require("./router/emailRouter");
+
 
 // =====================================================
 // API ROUTES
@@ -94,6 +96,9 @@ app.use(
 );
 
 app.use("/api/manipulation", manipulationRouter);
+
+// Email / Forgot Password
+app.use("/api/email", emailRouter);
 
 
 // =====================================================
@@ -261,6 +266,13 @@ app.listen(
     console.log(
       "===================================="
     );
+    console.log(
+    `POST http://localhost:${PORT}/api/email/forgot-password`
+);
+
+console.log(
+    `POST http://localhost:${PORT}/api/email/reset-password`
+);
 
   }
 );

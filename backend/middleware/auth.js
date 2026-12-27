@@ -1,20 +1,25 @@
-const jwt = require('jsonwebtoken');
-require('dotenv').config();
+const jwt = require("jsonwebtoken");
+require("dotenv").config();
 
-const auth =(req,res,next) =>{
-    const token =req.headers['authorization']?.split(' ')[1];
+const auth = (req, res, next) => {
+    const token = req.headers["authorization"]?.split(" ")[1];
 
-    if(!token){
-        return res.status(400).json({ message: 'token not found'});
+    if (!token) {
+        return res.status(401).json({
+            message: "Authentication token not found"
+        });
     }
-    jwt.verify(token, process.env.JWT_SECRET, (err,decode) =>{
+
+    jwt.verify(token, process.env.JWT_SECRET, (err, decoded) => {
         if (err) {
-            console.log(err);
-            res.status(500).json(err);
-        } else{
-            req.user = decode;
-            next();
+            return res.status(401).json({
+                message: "Invalid or expired token"
+            });
         }
-    })
+
+        req.user = decoded;
+        next();
+    });
 };
+
 module.exports = auth;

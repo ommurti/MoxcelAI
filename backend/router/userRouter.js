@@ -2,6 +2,7 @@ const express = require("express");
 const Model = require("../models/UserModel");
 const jwt = require("jsonwebtoken");
 const auth = require("../middleware/auth");
+const bcrypt = require("bcryptjs");
 
 require("dotenv").config();
 
@@ -33,11 +34,13 @@ router.post("/add", async (req, res) => {
       });
     }
 
-    const user = new Model({
-      name: name.trim(),
-      email: email.trim().toLowerCase(),
-      password,
-    });
+   const hashedPassword = await bcrypt.hash(password, 12);
+
+const user = new Model({
+    name: name.trim(),
+    email: email.trim().toLowerCase(),
+    password: hashedPassword,
+});
 
     const result = await user.save();
 
@@ -73,10 +76,22 @@ router.post("/authenticate", async (req, res) => {
     const { email, password } = req.body;
 
     const user = await Model.findOne({
-      email: email.trim().toLowerCase(),
-      password,
-    });
+    email: email.trim().toLowerCase(),
+});
 
+if (!user) {
+    return res.status(403).json({
+        message: "Invalid email or password",
+    });
+}
+
+const isMatch = await bcrypt.compare(password, user.password);
+
+if (!isMatch) {
+    return res.status(403).json({
+        message: "Invalid email or password",
+    });
+}
     if (!user) {
 
       return res.status(403).json({

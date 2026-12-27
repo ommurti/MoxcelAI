@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useRef } from "react";
@@ -21,6 +20,8 @@ import {
   Database,
   Rows3,
   Hash,
+  Filter,
+  RotateCcw,
 } from "lucide-react";
 
 import {
@@ -83,7 +84,7 @@ const getColumnType = (rows, column) => {
     (value) =>
       value instanceof Date ||
       (typeof value === "string" &&
-        /^\d{4}[-/]\d{1,2}[-/]\d{1,2}$/.test(value.trim()))
+        /^\d{4}[-/]\d{1,2}[-/]\d{1,2}$/.test(value.trim())),
   ).length;
 
   if (dateCount / values.length >= 0.8) return "date";
@@ -98,17 +99,13 @@ const createDashboard = (rows, columns) => {
     types[column] = getColumnType(rows, column);
   });
 
-  const numericColumns = columns.filter(
-    (column) => types[column] === "number"
-  );
+  const numericColumns = columns.filter((column) => types[column] === "number");
 
   const categoryColumns = columns.filter(
-    (column) => types[column] === "category"
+    (column) => types[column] === "category",
   );
 
-  const dateColumns = columns.filter(
-    (column) => types[column] === "date"
-  );
+  const dateColumns = columns.filter((column) => types[column] === "date");
 
   // KPI calculations
 
@@ -116,16 +113,16 @@ const createDashboard = (rows, columns) => {
 
   const total = primaryNumeric
     ? rows.reduce(
-        (sum, row) => sum + (isNumber(row[primaryNumeric]) ? toNumber(row[primaryNumeric]) : 0),
-        0
+        (sum, row) =>
+          sum +
+          (isNumber(row[primaryNumeric]) ? toNumber(row[primaryNumeric]) : 0),
+        0,
       )
     : 0;
 
   const average = primaryNumeric
-    ? total / Math.max(
-        rows.filter((row) => isNumber(row[primaryNumeric])).length,
-        1
-      )
+    ? total /
+      Math.max(rows.filter((row) => isNumber(row[primaryNumeric])).length, 1)
     : 0;
 
   const stats = [
@@ -203,9 +200,7 @@ const createDashboard = (rows, columns) => {
   } else if (primaryNumeric) {
     barData = rows.slice(0, 20).map((row, index) => ({
       name: `Row ${index + 1}`,
-      value: isNumber(row[primaryNumeric])
-        ? toNumber(row[primaryNumeric])
-        : 0,
+      value: isNumber(row[primaryNumeric]) ? toNumber(row[primaryNumeric]) : 0,
     }));
   }
 
@@ -217,11 +212,7 @@ const createDashboard = (rows, columns) => {
     const dateColumn = dateColumns[0];
 
     lineData = rows
-      .filter(
-        (row) =>
-          row[dateColumn] &&
-          isNumber(row[primaryNumeric])
-      )
+      .filter((row) => row[dateColumn] && isNumber(row[primaryNumeric]))
       .map((row) => ({
         name:
           row[dateColumn] instanceof Date
@@ -233,9 +224,7 @@ const createDashboard = (rows, columns) => {
   } else if (primaryNumeric) {
     lineData = rows.slice(0, 30).map((row, index) => ({
       name: `Row ${index + 1}`,
-      value: isNumber(row[primaryNumeric])
-        ? toNumber(row[primaryNumeric])
-        : 0,
+      value: isNumber(row[primaryNumeric]) ? toNumber(row[primaryNumeric]) : 0,
     }));
   }
 
@@ -244,16 +233,16 @@ const createDashboard = (rows, columns) => {
   const insights = [];
 
   insights.push(
-    `Your uploaded file contains ${rows.length} records and ${columns.length} columns.`
+    `Your uploaded file contains ${rows.length} records and ${columns.length} columns.`,
   );
 
   insights.push(
-    `We identified ${numericColumns.length} numerical columns and ${categoryColumns.length} categorical columns.`
+    `We identified ${numericColumns.length} numerical columns and ${categoryColumns.length} categorical columns.`,
   );
 
   if (primaryNumeric) {
     insights.push(
-      `The total of ${primaryNumeric} is ${formatNumber(total)}, with an average of ${formatNumber(average)}.`
+      `The total of ${primaryNumeric} is ${formatNumber(total)}, with an average of ${formatNumber(average)}.`,
     );
 
     const highest = rows.reduce((best, row) => {
@@ -271,12 +260,12 @@ const createDashboard = (rows, columns) => {
 
     if (highest) {
       insights.push(
-        `The highest ${primaryNumeric} value is ${formatNumber(toNumber(highest[primaryNumeric]))}.`
+        `The highest ${primaryNumeric} value is ${formatNumber(toNumber(highest[primaryNumeric]))}.`,
       );
     }
   } else {
     insights.push(
-      "No numerical column was detected. Add numerical data to generate quantitative charts."
+      "No numerical column was detected. Add numerical data to generate quantitative charts.",
     );
   }
 
@@ -300,8 +289,37 @@ export default function DashboardGenerator() {
   const [dashboard, setDashboard] = useState(null);
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState("");
+  const [slicerColumn, setSlicerColumn] = useState("");
+  const [slicerValue, setSlicerValue] = useState("All");
 
   const fileRef = useRef(null);
+
+  // Apply the selected slicer to the actual uploaded spreadsheet rows.
+  const filteredRows = dashboard
+    ? dashboard.rows.filter((row) => {
+        if (!slicerColumn || slicerValue === "All") return true;
+        return String(row[slicerColumn] ?? "").trim() === slicerValue;
+      })
+    : [];
+
+  // Recalculate every KPI, chart and insight using only the filtered rows.
+  const filteredDashboard = dashboard
+    ? {
+        ...createDashboard(filteredRows, dashboard.columns),
+        sheetName: dashboard.sheetName,
+      }
+    : null;
+
+  const slicerOptions =
+    dashboard && slicerColumn
+      ? [
+          ...new Set(
+            dashboard.rows
+              .map((row) => String(row[slicerColumn] ?? "").trim())
+              .filter(Boolean)
+          ),
+        ].sort((a, b) => a.localeCompare(b))
+      : [];
 
   const handleFile = (selectedFile) => {
     if (!selectedFile) return;
@@ -313,6 +331,8 @@ export default function DashboardGenerator() {
 
     setFile(selectedFile);
     setDashboard(null);
+    setSlicerColumn("");
+    setSlicerValue("All");
     setError("");
   };
 
@@ -363,11 +383,8 @@ export default function DashboardGenerator() {
         ...result,
         sheetName,
       });
-
     } catch (err) {
-      setError(
-        err.message || "Unable to analyse your spreadsheet."
-      );
+      setError(err.message || "Unable to analyse your spreadsheet.");
     } finally {
       setLoading(false);
     }
@@ -376,6 +393,8 @@ export default function DashboardGenerator() {
   const resetDashboard = () => {
     setFile(null);
     setDashboard(null);
+    setSlicerColumn("");
+    setSlicerValue("All");
     setError("");
 
     if (fileRef.current) {
@@ -386,21 +405,19 @@ export default function DashboardGenerator() {
   const exportCSV = () => {
     if (!dashboard) return;
 
-    const worksheet = XLSX.utils.json_to_sheet(dashboard.rows);
+    const worksheet = XLSX.utils.json_to_sheet(filteredRows);
     const workbook = XLSX.utils.book_new();
 
-    XLSX.utils.book_append_sheet(workbook, worksheet, "Dashboard Data");
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Filtered Data");
 
-    XLSX.writeFile(workbook, "MoxcelAI_Dashboard_Data.xlsx");
+    XLSX.writeFile(workbook, "MoxelAI_Filtered_Dashboard_Data.xlsx");
   };
 
   return (
     <div className="min-h-screen bg-[#090d0b] text-white flex">
-
       {/* Sidebar */}
 
       <aside className="hidden md:flex w-64 shrink-0 border-r border-white/10 bg-[#0c120f] p-6 flex-col">
-
         <div className="flex items-center gap-3 mb-12">
           <div className="bg-green-500 p-2 rounded-xl">
             <BrainCircuit size={25} className="text-black" />
@@ -408,30 +425,40 @@ export default function DashboardGenerator() {
 
           <div>
             <h1 className="text-xl font-bold">
-              Moxcel<span className="text-green-400">AI</span>
+              Moxel<span className="text-green-400">AI</span>
             </h1>
             <p className="text-xs text-gray-500">Smart Workspace</p>
           </div>
         </div>
 
-        <p className="text-xs text-gray-500 uppercase mb-4">
-          Workspace
-        </p>
+        <p className="text-xs text-gray-500 uppercase mb-4">Workspace</p>
 
         <nav className="space-y-2">
-          <a href="/" className="flex items-center gap-3 p-3 rounded-xl text-gray-400 hover:bg-white/5">
+          <a
+            href="/"
+            className="flex items-center gap-3 p-3 rounded-xl text-gray-400 hover:bg-white/5"
+          >
             <LayoutDashboard size={19} /> Home
           </a>
 
-          <a href="/chatbot" className="flex items-center gap-3 p-3 rounded-xl text-gray-400 hover:bg-white/5">
+          <a
+            href="/chatbot"
+            className="flex items-center gap-3 p-3 rounded-xl text-gray-400 hover:bg-white/5"
+          >
             <BrainCircuit size={19} /> AI Assistant
           </a>
 
-          <a href="/manipulation" className="flex items-center gap-3 p-3 rounded-xl text-gray-400 hover:bg-white/5">
+          <a
+            href="/manipulation"
+            className="flex items-center gap-3 p-3 rounded-xl text-gray-400 hover:bg-white/5"
+          >
             <FileSpreadsheet size={19} /> Data Manipulation
           </a>
 
-          <a href="/dashboard-generator" className="flex items-center gap-3 p-3 rounded-xl bg-green-500/10 text-green-400 border border-green-500/20">
+          <a
+            href="/dashboard-generator"
+            className="flex items-center gap-3 p-3 rounded-xl bg-green-500/10 text-green-400 border border-green-500/20"
+          >
             <BarChart3 size={19} /> Dashboard Generator
           </a>
         </nav>
@@ -443,21 +470,16 @@ export default function DashboardGenerator() {
             Turn your spreadsheet into meaningful insights.
           </p>
         </div>
-
       </aside>
 
       {/* Main Content */}
 
       <main className="flex-1 min-w-0 p-5 md:p-10">
-
         {/* Header */}
 
         <header className="flex flex-wrap justify-between items-center gap-4 mb-10">
-
           <div>
-            <p className="text-green-400 text-sm mb-2">
-              AI POWERED ANALYTICS
-            </p>
+            <p className="text-green-400 text-sm mb-2">AI POWERED ANALYTICS</p>
 
             <h1 className="text-2xl md:text-3xl font-bold">
               Dashboard Generator
@@ -470,19 +492,14 @@ export default function DashboardGenerator() {
 
           <div className="flex items-center gap-2 bg-[#111a14] border border-white/10 rounded-xl px-4 py-2">
             <span className="w-2 h-2 rounded-full bg-green-400" />
-            <span className="text-sm text-gray-300">
-              Data Engine Ready
-            </span>
+            <span className="text-sm text-gray-300">Data Engine Ready</span>
           </div>
-
         </header>
 
         {/* Upload Screen */}
 
         {!dashboard && (
-
           <section className="max-w-4xl mx-auto">
-
             <div className="text-center mb-8">
               <div className="inline-flex p-4 rounded-2xl bg-green-500/10 border border-green-500/20 mb-5">
                 <BarChart3 size={35} className="text-green-400" />
@@ -517,7 +534,6 @@ export default function DashboardGenerator() {
                   : "border-white/15 bg-[#101712] hover:border-green-500/50"
               }`}
             >
-
               <input
                 ref={fileRef}
                 type="file"
@@ -541,16 +557,17 @@ export default function DashboardGenerator() {
               <span className="text-xs text-gray-500">
                 Supported formats: XLSX, XLS, CSV
               </span>
-
             </div>
 
             {/* Selected File */}
 
             {file && (
               <div className="mt-5 bg-[#111a14] border border-green-500/30 rounded-2xl p-4 flex items-center justify-between gap-3">
-
                 <div className="flex items-center gap-3 min-w-0">
-                  <FileSpreadsheet className="text-green-400 shrink-0" size={28} />
+                  <FileSpreadsheet
+                    className="text-green-400 shrink-0"
+                    size={28}
+                  />
 
                   <div className="min-w-0">
                     <p className="text-sm font-semibold truncate">
@@ -571,7 +588,6 @@ export default function DashboardGenerator() {
                 >
                   <X size={20} />
                 </button>
-
               </div>
             )}
 
@@ -614,35 +630,47 @@ export default function DashboardGenerator() {
                 </div>
 
                 <div className="space-y-3 mt-5 text-sm text-gray-400">
-                  <p><CheckCircle2 size={16} className="inline text-green-400 mr-2" /> Reading uploaded file</p>
-                  <p><CheckCircle2 size={16} className="inline text-green-400 mr-2" /> Detecting columns and data types</p>
-                  <p><Activity size={16} className="inline text-green-400 mr-2" /> Calculating statistics and charts</p>
+                  <p>
+                    <CheckCircle2
+                      size={16}
+                      className="inline text-green-400 mr-2"
+                    />{" "}
+                    Reading uploaded file
+                  </p>
+                  <p>
+                    <CheckCircle2
+                      size={16}
+                      className="inline text-green-400 mr-2"
+                    />{" "}
+                    Detecting columns and data types
+                  </p>
+                  <p>
+                    <Activity
+                      size={16}
+                      className="inline text-green-400 mr-2"
+                    />{" "}
+                    Calculating statistics and charts
+                  </p>
                 </div>
               </div>
             )}
-
           </section>
         )}
 
         {/* Actual Generated Dashboard */}
 
         {dashboard && (
-
           <section className="space-y-8">
-
             {/* Dashboard Heading */}
 
             <div className="flex flex-wrap justify-between items-center gap-4">
-
               <div>
                 <div className="flex items-center gap-2 text-green-400 text-sm mb-2">
                   <CheckCircle2 size={17} />
                   Dashboard Generated Successfully
                 </div>
 
-                <h2 className="text-2xl font-bold">
-                  Analytics Overview
-                </h2>
+                <h2 className="text-2xl font-bold">Analytics Overview</h2>
 
                 <p className="text-sm text-gray-500 mt-1">
                   File: {file?.name} | Sheet: {dashboard.sheetName}
@@ -666,14 +694,105 @@ export default function DashboardGenerator() {
                   Export Data
                 </button>
               </div>
+            </div>
 
+            {/* Interactive Data Slicer */}
+            <div className="bg-[#111a14] border border-green-500/20 rounded-2xl p-6">
+              <div className="flex flex-wrap justify-between items-center gap-3 mb-6">
+                <div className="flex items-center gap-3">
+                  <div className="p-2 rounded-xl bg-green-500/10">
+                    <Filter className="text-green-400" size={21} />
+                  </div>
+                  <div>
+                    <h3 className="font-semibold text-lg">Interactive Slicer</h3>
+                    <p className="text-xs text-gray-500 mt-1">
+                      Filter your dashboard using values from your uploaded spreadsheet.
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  onClick={() => {
+                    setSlicerColumn("");
+                    setSlicerValue("All");
+                  }}
+                  className="flex items-center gap-2 text-sm text-green-400 hover:text-green-300 transition"
+                >
+                  <RotateCcw size={15} />
+                  Reset Filters
+                </button>
+              </div>
+
+              {dashboard.categoryColumns.length > 0 ? (
+                <>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    <div>
+                      <label className="block text-sm text-gray-400 mb-2">
+                        Select Category Column
+                      </label>
+                      <select
+                        value={slicerColumn}
+                        onChange={(e) => {
+                          setSlicerColumn(e.target.value);
+                          setSlicerValue("All");
+                        }}
+                        className="w-full bg-[#090d0b] border border-white/10 rounded-xl px-4 py-3 text-white outline-none focus:border-green-500"
+                      >
+                        <option value="">Select a column</option>
+                        {dashboard.categoryColumns.map((column) => (
+                          <option key={column} value={column}>
+                            {column}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-sm text-gray-400 mb-2">
+                        Filter Values
+                      </label>
+                      <select
+                        value={slicerValue}
+                        onChange={(e) => setSlicerValue(e.target.value)}
+                        disabled={!slicerColumn}
+                        className="w-full bg-[#090d0b] border border-white/10 rounded-xl px-4 py-3 text-white outline-none focus:border-green-500 disabled:opacity-40"
+                      >
+                        <option value="All">All Values</option>
+                        {slicerOptions.map((value) => (
+                          <option key={value} value={value}>
+                            {value}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="mt-5 pt-4 border-t border-white/10 flex flex-wrap justify-between gap-3 text-xs">
+                    <span className="text-gray-400">
+                      Showing{" "}
+                      <span className="text-green-400 font-semibold">
+                        {filteredRows.length}
+                      </span>{" "}
+                      of {filteredRows.length} of {dashboard.rows.length} records
+                    </span>
+                    <span className="text-green-400">
+                      {!slicerColumn || slicerValue === "All"
+                        ? "No active filter"
+                        : `${slicerColumn}: ${slicerValue}`}
+                    </span>
+                  </div>
+                </>
+              ) : (
+                <p className="text-sm text-gray-500">
+                  No categorical columns were detected in this spreadsheet, so a slicer cannot be created.
+                </p>
+              )}
             </div>
 
             {/* KPI Cards */}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
-
-              {dashboard.stats.map((item, index) => {
+              {filteredDashboard.stats.map((item, index) => {
                 const Icon = item.icon;
 
                 return (
@@ -682,9 +801,7 @@ export default function DashboardGenerator() {
                     className="bg-[#111a14] border border-white/10 rounded-2xl p-5 hover:border-green-500/30 transition"
                   >
                     <div className="flex justify-between items-center">
-                      <p className="text-gray-400 text-sm">
-                        {item.title}
-                      </p>
+                      <p className="text-gray-400 text-sm">{item.title}</p>
 
                       <div className="p-2 rounded-xl bg-green-500/10">
                         <Icon size={19} className="text-green-400" />
@@ -701,23 +818,20 @@ export default function DashboardGenerator() {
                   </div>
                 );
               })}
-
             </div>
 
             {/* Charts */}
 
             <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-
               {/* Dynamic Bar Chart */}
 
               <div className="bg-[#111a14] border border-white/10 rounded-2xl p-5">
-
                 <div className="flex items-center gap-2 mb-6">
                   <BarChart3 className="text-green-400" size={20} />
                   <div>
                     <h3 className="font-semibold">
-                      {dashboard.primaryNumeric
-                        ? `${dashboard.primaryNumeric} Analysis`
+                      {filteredDashboard.primaryNumeric
+                        ? `${filteredDashboard.primaryNumeric} Analysis`
                         : "Numerical Analysis"}
                     </h3>
                     <p className="text-xs text-gray-500 mt-1">
@@ -726,12 +840,16 @@ export default function DashboardGenerator() {
                   </div>
                 </div>
 
-                {dashboard.barData.length ? (
+                {filteredDashboard.barData.length ? (
                   <div className="h-72">
                     <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={dashboard.barData}>
+                      <BarChart data={filteredDashboard.barData}>
                         <CartesianGrid stroke="#26332a" strokeDasharray="3 3" />
-                        <XAxis dataKey="name" stroke="#888" tick={{ fontSize: 11 }} />
+                        <XAxis
+                          dataKey="name"
+                          stroke="#888"
+                          tick={{ fontSize: 11 }}
+                        />
                         <YAxis stroke="#888" />
                         <Tooltip
                           contentStyle={{
@@ -740,7 +858,11 @@ export default function DashboardGenerator() {
                             borderRadius: "10px",
                           }}
                         />
-                        <Bar dataKey="value" fill="#22c55e" radius={[5, 5, 0, 0]} />
+                        <Bar
+                          dataKey="value"
+                          fill="#22c55e"
+                          radius={[5, 5, 0, 0]}
+                        />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
@@ -749,39 +871,35 @@ export default function DashboardGenerator() {
                     No numerical data available for this chart.
                   </p>
                 )}
-
               </div>
 
               {/* Dynamic Pie Chart */}
 
               <div className="bg-[#111a14] border border-white/10 rounded-2xl p-5">
-
                 <div className="flex items-center gap-2 mb-6">
                   <PieIcon className="text-green-400" size={20} />
                   <div>
-                    <h3 className="font-semibold">
-                      Category Distribution
-                    </h3>
+                    <h3 className="font-semibold">Category Distribution</h3>
                     <p className="text-xs text-gray-500 mt-1">
                       Based on actual category values
                     </p>
                   </div>
                 </div>
 
-                {dashboard.pieData.length ? (
+                {filteredDashboard.pieData.length ? (
                   <>
                     <div className="h-64">
                       <ResponsiveContainer width="100%" height="100%">
                         <PieChart>
                           <Pie
-                            data={dashboard.pieData}
+                            data={filteredDashboard.pieData}
                             dataKey="value"
                             nameKey="name"
                             innerRadius={65}
                             outerRadius={100}
                             paddingAngle={4}
                           >
-                            {dashboard.pieData.map((item, index) => (
+                            {filteredDashboard.pieData.map((item, index) => (
                               <Cell
                                 key={item.name}
                                 fill={COLORS[index % COLORS.length]}
@@ -801,8 +919,11 @@ export default function DashboardGenerator() {
                     </div>
 
                     <div className="flex flex-wrap justify-center gap-4 text-xs text-gray-400">
-                      {dashboard.pieData.map((item, index) => (
-                        <span key={item.name} className="flex items-center gap-2">
+                      {filteredDashboard.pieData.map((item, index) => (
+                        <span
+                          key={item.name}
+                          className="flex items-center gap-2"
+                        >
                           <span
                             className="w-2 h-2 rounded-full"
                             style={{
@@ -819,28 +940,27 @@ export default function DashboardGenerator() {
                     No categorical data available for this chart.
                   </p>
                 )}
-
               </div>
-
             </div>
 
             {/* Dynamic Line Chart */}
 
             <div className="bg-[#111a14] border border-white/10 rounded-2xl p-5">
-
               <div className="flex items-center gap-2 mb-6">
                 <Activity className="text-green-400" size={20} />
-                <h3 className="font-semibold">
-                  Data Performance
-                </h3>
+                <h3 className="font-semibold">Data Performance</h3>
               </div>
 
-              {dashboard.lineData.length ? (
+              {filteredDashboard.lineData.length ? (
                 <div className="h-72">
                   <ResponsiveContainer width="100%" height="100%">
-                    <LineChart data={dashboard.lineData}>
+                    <LineChart data={filteredDashboard.lineData}>
                       <CartesianGrid stroke="#26332a" strokeDasharray="3 3" />
-                      <XAxis dataKey="name" stroke="#888" tick={{ fontSize: 11 }} />
+                      <XAxis
+                        dataKey="name"
+                        stroke="#888"
+                        tick={{ fontSize: 11 }}
+                      />
                       <YAxis stroke="#888" />
                       <Tooltip
                         contentStyle={{
@@ -864,22 +984,18 @@ export default function DashboardGenerator() {
                   No numerical data available for this chart.
                 </p>
               )}
-
             </div>
 
             {/* AI Insights */}
 
             <div className="bg-gradient-to-br from-green-500/10 to-[#111a14] border border-green-500/20 rounded-2xl p-6">
-
               <div className="flex items-center gap-3 mb-5">
                 <div className="bg-green-500/15 p-2 rounded-xl">
                   <Sparkles className="text-green-400" size={22} />
                 </div>
 
                 <div>
-                  <h3 className="font-semibold text-lg">
-                    Data Insights
-                  </h3>
+                  <h3 className="font-semibold text-lg">Data Insights</h3>
                   <p className="text-xs text-gray-500">
                     Automatically calculated from your file
                   </p>
@@ -887,7 +1003,7 @@ export default function DashboardGenerator() {
               </div>
 
               <div className="space-y-4 text-sm text-gray-300">
-                {dashboard.insights.map((insight, index) => (
+                {filteredDashboard.insights.map((insight, index) => (
                   <p key={index} className="flex gap-3">
                     <CheckCircle2
                       size={17}
@@ -897,25 +1013,21 @@ export default function DashboardGenerator() {
                   </p>
                 ))}
               </div>
-
             </div>
 
             {/* Dataset Preview */}
 
             <div className="bg-[#111a14] border border-white/10 rounded-2xl p-5">
-
               <div className="flex justify-between items-center mb-5 gap-3">
                 <div>
-                  <h3 className="font-semibold text-lg">
-                    Dataset Preview
-                  </h3>
+                  <h3 className="font-semibold text-lg">Dataset Preview</h3>
                   <p className="text-xs text-gray-500 mt-1">
                     First 10 rows of your uploaded spreadsheet
                   </p>
                 </div>
 
                 <span className="text-xs text-green-400">
-                  {dashboard.rows.length} records
+                  {filteredRows.length} of {dashboard.rows.length} records
                 </span>
               </div>
 
@@ -932,13 +1044,16 @@ export default function DashboardGenerator() {
                   </thead>
 
                   <tbody>
-                    {dashboard.rows.slice(0, 10).map((row, index) => (
+                    {filteredRows.slice(0, 10).map((row, index) => (
                       <tr
                         key={index}
                         className="border-b border-white/5 hover:bg-white/5"
                       >
                         {dashboard.columns.map((column) => (
-                          <td key={column} className="p-3 text-gray-300 whitespace-nowrap">
+                          <td
+                            key={column}
+                            className="p-3 text-gray-300 whitespace-nowrap"
+                          >
                             {row[column] instanceof Date
                               ? row[column].toLocaleDateString()
                               : String(row[column] ?? "")}
@@ -949,12 +1064,9 @@ export default function DashboardGenerator() {
                   </tbody>
                 </table>
               </div>
-
             </div>
-
           </section>
         )}
-
       </main>
     </div>
   );
