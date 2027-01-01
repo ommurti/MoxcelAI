@@ -1,75 +1,101 @@
+
 const nodemailer = require("nodemailer");
 
 const transporter = nodemailer.createTransport({
     service: "gmail",
-
     auth: {
-        user: process.env.EMAIL_USER,
-        pass: process.env.EMAIL_PASS,
+        user: process.env.GMAIL_USER,
+        pass: process.env.GMAIL_APP_PASSWORD,
     },
 });
 
-const sendPasswordResetEmail = async (email, resetLink) => {
+// =====================================
+// SEND PASSWORD RESET OTP
+// =====================================
+
+const sendPasswordResetOTP = async (email, otp, name) => {
 
     const mailOptions = {
-        from: `"MoxelAI" <${process.env.EMAIL_USER}>`,
+        from: `"MoxcelAI" <${process.env.GMAIL_USER}>`,
         to: email,
-        subject: "MoxelAI - Password Reset Request",
+        subject: "MoxcelAI - Password Reset OTP",
 
         html: `
+        <div style="
+            font-family: Arial, sans-serif;
+            max-width: 500px;
+            margin: auto;
+            padding: 25px;
+            background: #f8f9f8;
+            border-radius: 10px;
+            color: #333;
+        ">
+
+            <h2 style="color: #2F6B4F;">
+                MoxcelAI
+            </h2>
+
+            <h3>Password Reset Verification</h3>
+
+            <p>Hello ${String(name || "User").replace(/[&<>"']/g, "")},</p>
+
+            <p>
+                We received a request to reset your MoxcelAI password.
+            </p>
+
+            <p>Your One-Time Password (OTP) is:</p>
+
             <div style="
-                font-family: Arial, sans-serif;
-                max-width: 500px;
-                margin: auto;
-                padding: 25px;
-                background: #f8f9f8;
-                border-radius: 10px;
+                background: #e8f5ed;
+                padding: 18px;
+                text-align: center;
+                border-radius: 8px;
+                margin: 20px 0;
             ">
-
-                <h2 style="color: #2F6B4F;">
-                    MoxelAI
-                </h2>
-
-                <h3>Password Reset Request</h3>
-
-                <p>
-                    We received a request to reset your MoxelAI password.
-                </p>
-
-                <p>
-                    Click the button below to create a new password.
-                </p>
-
-                <a href="${resetLink}"
-                    style="
-                        display: inline-block;
-                        padding: 12px 22px;
-                        background: #2F6B4F;
-                        color: white;
-                        text-decoration: none;
-                        border-radius: 6px;
-                    ">
-                    Reset Password
-                </a>
-
-                <p style="margin-top: 20px;">
-                    This link will expire in 15 minutes.
-                </p>
-
-                <p>
-                    If you did not request a password reset,
-                    you can safely ignore this email.
-                </p>
-
-                <br>
-
-                <p>Regards,<br>Team MoxelAI</p>
-
+                <h1 style="
+                    color: #2F6B4F;
+                    letter-spacing: 10px;
+                    margin: 0;
+                ">
+                    ${otp}
+                </h1>
             </div>
+
+            <p>
+                This OTP is valid for <b>5 minutes</b>.
+            </p>
+
+            <p>
+                Do not share this OTP with anyone.
+            </p>
+
+            <p>
+                If you did not request a password reset,
+                please ignore this email.
+            </p>
+
+            <br>
+
+            <p>Regards,<br>Team MoxcelAI</p>
+
+        </div>
         `,
     };
 
-    await transporter.sendMail(mailOptions);
+    return await transporter.sendMail(mailOptions);
 };
 
-module.exports = { sendPasswordResetEmail };
+
+// =====================================
+// VERIFY EMAIL CONNECTION
+// =====================================
+
+const verifyEmailConnection = async () => {
+    return await transporter.verify();
+};
+
+
+module.exports = {
+    sendPasswordResetOTP,
+    verifyEmailConnection,
+};

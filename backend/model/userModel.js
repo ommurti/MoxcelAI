@@ -20,15 +20,36 @@ const userSchema = new Schema(
       required: true,
     },
 
+    // Hashed OTP
     resetPasswordToken: {
       type: String,
       default: undefined,
     },
 
+    // OTP expiry time
     resetPasswordExpires: {
       type: Date,
       default: undefined,
     },
+
+    // Failed OTP attempts
+    resetPasswordOtpAttempts: {
+      type: Number,
+      default: 0,
+    },
+
+    // Last OTP sent time
+    resetPasswordOtpSentAt: {
+      type: Date,
+      default: undefined,
+    },
+
+    resetPasswordVerifiedAt: {
+  type: Date,
+  default: undefined,
+},
+
+
   },
   {
     timestamps: true,

@@ -1,6 +1,9 @@
+
 const express = require("express");
 const cors = require("cors");
 const dotenv = require("dotenv");
+const mongoose = require("mongoose");
+const dns = require("dns");
 
 // =====================================================
 // LOAD ENVIRONMENT VARIABLES
@@ -8,6 +11,7 @@ const dotenv = require("dotenv");
 
 dotenv.config();
 
+dns.setServers(["8.8.8.8", "8.8.4.4"]);
 
 // =====================================================
 // CREATE EXPRESS APP
@@ -15,264 +19,157 @@ dotenv.config();
 
 const app = express();
 
-
 // =====================================================
 // MIDDLEWARE
 // =====================================================
 
-// Allow requests from your Next.js frontend
 app.use(
-  cors({
-    origin: "http://localhost:3000",
-    methods: [
-      "GET",
-      "POST",
-      "PUT",
-      "DELETE",
-      "OPTIONS",
-    ],
-    credentials: true,
-  })
+    cors({
+        origin: "http://localhost:3000",
+        methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+        credentials: true,
+    })
 );
 
-
-// Parse JSON requests
 app.use(
-  express.json({
-    limit: "10mb",
-  })
+    express.json({
+        limit: "10mb",
+    })
 );
 
-
-// Parse URL encoded data
 app.use(
-  express.urlencoded({
-    extended: true,
-    limit: "10mb",
-  })
+    express.urlencoded({
+        extended: true,
+        limit: "10mb",
+    })
 );
-
 
 // =====================================================
 // IMPORT ROUTERS
 // =====================================================
 
-const chatRouter =
-  require("./router/chatRouter");
-
-const formulaRouter =
-  require("./router/formulaRouter");
-
-const uploadRouter =
-  require("./router/uploadRouter");
-
+const chatRouter = require("./router/chatRouter");
+const formulaRouter = require("./router/formulaRouter");
+const uploadRouter = require("./router/uploadRouter");
 const manipulationRouter = require("./router/manipulationRouter");
-
 const emailRouter = require("./router/emailRouter");
-
 
 // =====================================================
 // API ROUTES
 // =====================================================
 
-// Chat
-app.use(
-  "/api/chat",
-  chatRouter
-);
+app.use("/api/chat", chatRouter);
 
+app.use("/api/formula", formulaRouter);
 
-// Formula Generator + Excel Processing
-app.use(
-  "/api/formula",
-  formulaRouter
-);
-
-
-// Cloudinary Upload & Media Management
-app.use(
-  "/api/upload",
-  uploadRouter
-);
+app.use("/api/upload", uploadRouter);
 
 app.use("/api/manipulation", manipulationRouter);
 
-// Email / Forgot Password
 app.use("/api/email", emailRouter);
 
-
 // =====================================================
-// HOME / HEALTH CHECK
+// HOME ROUTE
 // =====================================================
 
-app.get(
-  "/",
-  (req, res) => {
-
+app.get("/", (req, res) => {
     res.status(200).json({
-      success: true,
-      message:
-        "MoxelAI Backend is running",
-      port: 5000,
+        success: true,
+        message: "MoxcelAI Backend is running",
+        port: PORT,
     });
-
-  }
-);
-
+});
 
 // =====================================================
 // API HEALTH CHECK
 // =====================================================
 
-app.get(
-  "/api/health",
-  (req, res) => {
-
+app.get("/api/health", (req, res) => {
     res.status(200).json({
-      success: true,
-      message:
-        "MoxelAI API is healthy",
+        success: true,
+        message: "MoxcelAI API is healthy",
+        database:
+            mongoose.connection.readyState === 1
+                ? "Connected"
+                : "Disconnected",
     });
-
-  }
-);
-
+});
 
 // =====================================================
 // 404 HANDLER
 // =====================================================
 
-app.use(
-  (req, res) => {
-
+app.use((req, res) => {
     res.status(404).json({
-      success: false,
-      error:
-        `Route not found: ${req.method} ${req.originalUrl}`,
+        success: false,
+        error: `Route not found: ${req.method} ${req.originalUrl}`,
     });
-
-  }
-);
-
+});
 
 // =====================================================
 // GLOBAL ERROR HANDLER
 // =====================================================
 
-app.use(
-  (error, req, res, next) => {
+app.use((error, req, res, next) => {
+    console.error("MoxcelAI Backend Error:", error);
 
-    console.error(
-      "===================================="
-    );
-
-    console.error(
-      "MoxelAI Backend Error"
-    );
-
-    console.error(
-      error
-    );
-
-    console.error(
-      "===================================="
-    );
-
-
-    res.status(
-      error.status || 500
-    ).json({
-
-      success: false,
-
-      error:
-        error.message ||
-        "Internal server error.",
-
+    res.status(error.status || 500).json({
+        success: false,
+        error: error.message || "Internal server error.",
     });
-
-  }
-);
-
+});
 
 // =====================================================
-// START SERVER
+// CONNECT DATABASE AND START SERVER
 // =====================================================
 
-const PORT =
-  process.env.PORT || 5000;
+const PORT = process.env.PORT || 5000;
 
+const startServer = async () => {
+    try {
+        const mongoUri =
+            process.env.MONGO_URI ||
+            process.env.MONGODB_URI;
 
-app.listen(
-  PORT,
-  () => {
+        if (!mongoUri) {
+            throw new Error(
+                "MongoDB connection string is missing in .env"
+            );
+        }
 
-    console.log(
-      "===================================="
-    );
+        await mongoose.connect(mongoUri);
 
-    console.log(
-      "        MoxelAI BACKEND"
-    );
+        console.log("====================================");
+        console.log("       MOXCELAI BACKEND");
+        console.log("====================================");
+        console.log("MongoDB Connected Successfully!");
+        console.log(`Server running on port ${PORT}`);
+        console.log(`http://localhost:${PORT}`);
+        console.log("------------------------------------");
+        console.log("Available Routes:");
+        console.log(`GET  http://localhost:${PORT}/`);
+        console.log(`GET  http://localhost:${PORT}/api/health`);
+        console.log(`POST http://localhost:${PORT}/api/chat`);
+        console.log(`POST http://localhost:${PORT}/api/formula`);
+        console.log(`POST http://localhost:${PORT}/api/upload`);
+        console.log(`POST http://localhost:${PORT}/api/manipulation`);
+        console.log(`POST http://localhost:${PORT}/api/email/forgot-password`);
+        console.log(`POST http://localhost:${PORT}/api/email/verify-otp`);
+        console.log(`POST http://localhost:${PORT}/api/email/reset-password`);
+        console.log("====================================");
 
-    console.log(
-      "===================================="
-    );
+        app.listen(PORT, () => {
+            console.log(`MoxcelAI server listening on port ${PORT}`);
+        });
 
-    console.log(
-      `Server running on port ${PORT}`
-    );
+    } catch (error) {
+        console.error("====================================");
+        console.error("DATABASE CONNECTION FAILED");
+        console.error(error.message);
+        console.error("====================================");
 
-    console.log(
-      `http://localhost:${PORT}`
-    );
+        process.exit(1);
+    }
+};
 
-    console.log(
-      "------------------------------------"
-    );
-
-    console.log(
-      "Available routes:"
-    );
-
-    console.log(
-      `GET  http://localhost:${PORT}/`
-    );
-
-    console.log(
-      `GET  http://localhost:${PORT}/api/health`
-    );
-
-    console.log(
-      `POST http://localhost:${PORT}/api/chat`
-    );
-
-    console.log(
-      `POST http://localhost:${PORT}/api/formula`
-    );
-
-    console.log(
-      `GET  http://localhost:${PORT}/api/upload/status`
-    );
-
-    console.log(
-      `POST http://localhost:${PORT}/api/upload`
-    );
-
-    console.log(
-      `POST http://localhost:${PORT}/api/manipulation`
-    );
-
-    console.log(
-      "===================================="
-    );
-    console.log(
-    `POST http://localhost:${PORT}/api/email/forgot-password`
-);
-
-console.log(
-    `POST http://localhost:${PORT}/api/email/reset-password`
-);
-
-  }
-);
+startServer();
